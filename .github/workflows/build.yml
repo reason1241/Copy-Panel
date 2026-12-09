@@ -1,0 +1,44 @@
+name: Build Copy Panel
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check the tagged version
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            printf 'Tag %s does not match app version %s.\n' "$GITHUB_REF_NAME" "$version" >&2
+            exit 1
+          fi
+
+      - name: Run tests
+        run: ./Scripts/test.sh
+
+      - name: Build and package the app
+        run: |
+          ./Scripts/build.sh
+          ditto -c -k --keepParent 'Copy Panel.app' "$RUNNER_TEMP/Copy-Panel-$GITHUB_REF_NAME-arm64.zip"
+
+      - name: Upload the test build
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/Copy-Panel-${{ github.ref_name }}-arm64.zip
+          archive: false
+          if-no-files-found: error

@@ -33,6 +33,17 @@ Text, grouping edits, and the panel side are saved in local macOS app preference
 ./Scripts/test.sh
 ```
 
+## Build a tagged version
+
+Commit the app version in [`Resources/Info.plist`](Resources/Info.plist), then create and push a matching tag, such as `v1.0.0`.
+
+```sh
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+GitHub Actions checks the version, runs the tests, and uploads an Apple silicon ZIP under the workflow run’s **Artifacts**. The ZIP is an ad-hoc-signed test build. Use the local build instructions above to run Copy Panel on your Mac.
+
 ## License
 
 [MIT](LICENSE)
