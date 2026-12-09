@@ -42,7 +42,7 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-GitHub Actions checks the version, runs the tests, and uploads an Apple silicon ZIP under the workflow run’s **Artifacts**. The ZIP is an ad-hoc-signed test build. Use the local build instructions above to run Copy Panel on your Mac.
+GitHub Actions checks the version, runs the tests, and uploads an Apple silicon ZIP and DMG under the workflow run’s **Artifacts**. Both contain an ad-hoc-signed test build. To package an existing tag again, open **Actions → Build Copy Panel → Run workflow** from `main` and enter the tag.
 
 ## License
 

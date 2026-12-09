@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: Existing version tag, such as v1.0.0
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -15,16 +21,19 @@ defaults:
 jobs:
   build:
     runs-on: macos-15
+    env:
+      VERSION_TAG: ${{ inputs.version_tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: refs/tags/${{ env.VERSION_TAG }}
           persist-credentials: false
 
       - name: Check the tagged version
         run: |
           version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
-          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
-            printf 'Tag %s does not match app version %s.\n' "$GITHUB_REF_NAME" "$version" >&2
+          if [[ ! "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || "$VERSION_TAG" != "v$version" ]]; then
+            printf 'Tag %s does not match app version %s.\n' "$VERSION_TAG" "$version" >&2
             exit 1
           fi
 
@@ -34,11 +43,25 @@ jobs:
       - name: Build and package the app
         run: |
           ./Scripts/build.sh
-          ditto -c -k --keepParent 'Copy Panel.app' "$RUNNER_TEMP/Copy-Panel-$GITHUB_REF_NAME-arm64.zip"
+          package="$RUNNER_TEMP/Copy-Panel-$VERSION_TAG-arm64"
+          ditto -c -k --keepParent 'Copy Panel.app' "$package.zip"
 
-      - name: Upload the test build
+          disk_image_source=$(mktemp -d "$RUNNER_TEMP/copy-panel-dmg.XXXXXX")
+          ditto 'Copy Panel.app' "$disk_image_source/Copy Panel.app"
+          ln -s /Applications "$disk_image_source/Applications"
+          hdiutil create -volname 'Copy Panel' -srcfolder "$disk_image_source" -format UDZO "$package.dmg"
+          hdiutil verify "$package.dmg"
+
+      - name: Upload the ZIP
         uses: actions/upload-artifact@v7
         with:
-          path: ${{ runner.temp }}/Copy-Panel-${{ github.ref_name }}-arm64.zip
+          path: ${{ runner.temp }}/Copy-Panel-${{ env.VERSION_TAG }}-arm64.zip
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload the DMG
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/Copy-Panel-${{ env.VERSION_TAG }}-arm64.dmg
           archive: false
           if-no-files-found: error
